@@ -201,7 +201,8 @@ class BookingController extends Controller
             'decision' => ['required', Rule::in(['accept', 'reject'])],
             'rejection_reason' => ['required_if:decision,reject', 'nullable', 'string', 'max:1000', 'regex:/\S/u'],
         ]);
-        DB::transaction(function () use ($booking, $data, $request) {
+        $notifyPaymentId = null;
+        DB::transaction(function () use ($booking, $data, $request, &$notifyPaymentId) {
             Studio::whereKey($booking->studio_id)->lockForUpdate()->firstOrFail();
             $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
             if ($booking->status !== 'pending' && !($booking->status === 'confirmed' && $booking->payment_status === 'unpaid')) {
@@ -213,6 +214,7 @@ class BookingController extends Controller
             }
             $before = $this->activityAttributes($booking);
             if ($booking->payment && $booking->payment_status !== 'paid') {
+                if ($accept) $notifyPaymentId = $booking->payment->id;
                 $booking->payment->update(['verification_status' => $accept ? 'verified' : 'rejected',
                     'verified_by' => $request->user()->id, 'verified_by_name' => $request->user()->name, 'verified_at' => now(),
                     'rejection_reason' => $accept ? null : trim($data['rejection_reason'])]);
@@ -221,6 +223,13 @@ class BookingController extends Controller
                 'rejection_reason' => $accept ? null : trim($data['rejection_reason'])]);
             $this->recordActivity($booking, $accept ? 'accepted' : 'rejected', $before);
         });
+
+        if ($notifyPaymentId) {
+            $approved = Booking::with(['user', 'studio', 'payments'])->findOrFail($booking->id);
+            $paid = (float) $approved->payments->where('verification_status', 'verified')->sum('amount');
+            app(\App\Services\PaymentAcceptanceNotifier::class)->send($approved->user, 'Booking studio', $approved->studio->name,
+                (float) $approved->payments->firstWhere('id', $notifyPaymentId)->amount, (float) $approved->total_price, $paid);
+        }
 
         app(\App\Services\BookingCompletion::class)->run($booking->id);
         return to_route('admin.bookings.index')->with('success', $data['decision'] === 'accept'
@@ -236,19 +245,21 @@ class BookingController extends Controller
         ]);
         $path = $request->file('payment_proof')?->store('settlement-proofs', 'local');
         $oldPath = null;
+        $notifyPaymentId = null;
         try {
-            DB::transaction(function () use ($booking, $request, $data, $path, &$oldPath) {
+            DB::transaction(function () use ($booking, $request, $data, $path, &$oldPath, &$notifyPaymentId) {
                 $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
                 $summary = app(\App\Services\PaymentSummary::class)->for($booking);
                 if (!$summary['canSettle']) {
                     throw ValidationException::withMessages(['payment_proof' => 'Pelunasan hanya dapat dicatat untuk booking aktif dengan DP terverifikasi dan tanpa pengajuan pelunasan yang sedang diproses.']);
                 }
                 $oldPath = null;
-                $booking->settlements()->create([
+                $settlement = $booking->settlements()->create([
                     'amount' => $summary['remaining'], 'payment_method' => $data['payment_method'],
                     'payment_proof' => $path ?? '', 'verification_status' => 'verified', 'payment_stage' => 'settlement',
                     'verified_by' => $request->user()->id, 'verified_by_name' => $request->user()->name, 'verified_at' => now(),
                 ]);
+                $notifyPaymentId = $settlement->id;
                 $before = $this->activityAttributes($booking);
                 app(\App\Services\BookingCompletion::class)->run($booking->id);
                 $booking->refresh();
@@ -259,6 +270,12 @@ class BookingController extends Controller
             throw $error;
         }
         if ($oldPath) Storage::disk('local')->delete($oldPath);
+        if ($notifyPaymentId) {
+            $approved = Booking::with(['user', 'studio', 'payments'])->findOrFail($booking->id);
+            $paid = (float) $approved->payments->where('verification_status', 'verified')->sum('amount');
+            app(\App\Services\PaymentAcceptanceNotifier::class)->send($approved->user, 'Booking studio', $approved->studio->name,
+                (float) $approved->payments->firstWhere('id', $notifyPaymentId)->amount, (float) $approved->total_price, $paid);
+        }
         return to_route('admin.bookings.index', ['tab' => $booking->fresh()->status === 'completed' ? 'history' : 'active'])->with('success', 'Pelunasan terverifikasi oleh '.$request->user()->name.'. Booking selesai setelah waktu penyewaan berakhir.');
     }
 

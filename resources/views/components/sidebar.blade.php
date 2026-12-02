@@ -36,6 +36,10 @@
             <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12v8H4v-8M2 7h20v5H2zM12 7v13M12 7H7.5a2.5 2.5 0 1 1 2.2-3.7L12 7Zm0 0h4.5a2.5 2.5 0 1 0-2.2-3.7L12 7Z"/></svg>
             Membership
         </a>
+        <a href="{{ route('admin.payment-settings.edit') }}" @if(request()->routeIs('admin.payment-settings.*')) aria-current="page" @endif class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm {{ request()->routeIs('admin.payment-settings.*') ? 'bg-[#f2c83f] font-semibold text-black' : 'text-white/60 hover:bg-white/5 hover:text-white' }}">
+            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20m-15 5h4"/></svg>
+            Rekening &amp; QRIS
+        </a>
         @can('viewAny', \App\Models\User::class)
             <a href="{{ route('admin.users.index') }}" @if(request()->routeIs('admin.users.*')) aria-current="page" @endif class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm {{ request()->routeIs('admin.users.*') ? 'bg-[#f2c83f] font-semibold text-black' : 'text-white/60 hover:bg-white/5 hover:text-white' }}">
                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M21 21v-3a6 6 0 0 0-3-5"/></svg>

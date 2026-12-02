@@ -17,11 +17,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [LandingController::class, 'index'])->name('landing');
+Route::get('/payment-image/{filename}', [\App\Http\Controllers\PaymentImageController::class, 'show'])->name('payment-image');
 Route::view('/about-us', 'user.about-us')->name('user.about');
 Route::get('/classes', [\App\Http\Controllers\User\ClassController::class, 'index'])->name('user.classes.index');
 Route::get('/studios', [\App\Http\Controllers\User\StudioController::class, 'index'])->name('user.studios.index');
 
 Route::middleware('guest')->group(function () {
+    Route::get('/auth/google/redirect', [\App\Http\Controllers\GoogleAuthController::class, 'redirect'])->name('google.redirect');
+    Route::get('/auth/google/callback', [\App\Http\Controllers\GoogleAuthController::class, 'callback'])->name('google.callback');
     Route::get('/login', [AuthController::class, 'create'])->name('login');
     Route::post('/login', [AuthController::class, 'store'])->name('login.store');
     Route::get('/register', [AuthController::class, 'createRegister'])->name('register');
@@ -32,9 +35,15 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [\App\Http\Controllers\PasswordResetController::class, 'update'])->middleware('throttle:5,1')->name('password.update');
 });
 
+Route::get('/email/verification-notice', [\App\Http\Controllers\EmailActivationController::class, 'notice'])->name('verification.notice');
+Route::post('/email/verification-notification', [\App\Http\Controllers\EmailActivationController::class, 'send'])->middleware('throttle:6,1')->name('verification.send');
+Route::get('/email/verify/{user}/{hash}', [\App\Http\Controllers\EmailActivationController::class, 'activate'])
+    ->middleware(['signed', 'throttle:6,1'])->name('verification.activate');
+
 Route::post('/logout', [AuthController::class, 'destroy'])->middleware('auth')->name('logout');
 Route::middleware('auth')->group(function () {
     Route::get('/history/{type}/{id}', [\App\Http\Controllers\User\HistoryReservationController::class, 'show'])->where('type', 'studio|class')->whereNumber('id')->name('user.history.detail');
+    Route::get('/payments/{payment}/invoice', [\App\Http\Controllers\User\HistoryReservationController::class, 'invoice'])->name('user.payments.invoice');
     Route::post('/history/{type}/{id}/settlement', [\App\Http\Controllers\User\HistoryReservationController::class, 'settle'])->where('type', 'studio|class')->whereNumber('id')->name('user.history.settle');
     Route::get('/classes/{danceClass}/reserve', [\App\Http\Controllers\User\ClassReservationController::class, 'create'])->name('user.classes.reserve');
     Route::post('/classes/{danceClass}/reserve', [\App\Http\Controllers\User\ClassReservationController::class, 'store'])->name('user.classes.store');
@@ -56,6 +65,8 @@ Route::get('/dashboard', function (Request $request) {
     ->name('dashboard');
 
 Route::middleware(['auth', 'can:access-admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/payment-settings', [\App\Http\Controllers\Admin\PaymentSettingController::class, 'edit'])->name('payment-settings.edit');
+    Route::put('/payment-settings', [\App\Http\Controllers\Admin\PaymentSettingController::class, 'update'])->name('payment-settings.update');
     Route::patch('/settlements/{settlement}', [\App\Http\Controllers\Admin\SettlementController::class, 'decide'])->name('settlements.decide');
     Route::get('/settlements/{settlement}/proof', [\App\Http\Controllers\Admin\SettlementController::class, 'proof'])->name('settlements.proof');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');

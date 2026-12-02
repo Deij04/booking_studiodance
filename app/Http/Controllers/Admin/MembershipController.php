@@ -127,7 +127,8 @@ class MembershipController extends Controller
 
     private function changeStatus(Membership $membership, array $data, bool $pendingOnly = false): void
     {
-        DB::transaction(function () use ($membership, $data, $pendingOnly) {
+        $notifyPayment = false;
+        DB::transaction(function () use ($membership, $data, $pendingOnly, &$notifyPayment) {
             $user = User::lockForUpdate()->findOrFail($membership->user_id);
             $current = Membership::lockForUpdate()->findOrFail($membership->id);
             if ($pendingOnly && $current->status !== 'pending') {
@@ -162,10 +163,17 @@ class MembershipController extends Controller
                 }
             }
             if (($data['payment_status'] ?? null) === 'paid' && $current->payment_status !== 'paid') {
+                $notifyPayment = true;
                 $data += ['verified_by' => auth()->id(), 'verified_by_name' => auth()->user()->name, 'verified_at' => now()];
             }
             $current->update($data);
         });
+
+        if ($notifyPayment) {
+            $approved = Membership::with(['user', 'membershipPlan'])->findOrFail($membership->id);
+            app(\App\Services\PaymentAcceptanceNotifier::class)->send($approved->user, 'Membership', $approved->membershipPlan->display_name,
+                (float) $approved->price, (float) $approved->price, (float) $approved->price);
+        }
 
     }
 
