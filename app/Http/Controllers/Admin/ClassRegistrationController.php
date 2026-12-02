@@ -141,13 +141,15 @@ class ClassRegistrationController extends Controller
     {
         $data = $request->validate(['decision' => ['required', Rule::in(['verified', 'rejected'])],
             'rejection_reason' => ['required_if:decision,rejected', 'nullable', 'string', 'max:1000', 'regex:/\S/u']]);
-        DB::transaction(function () use ($classRegistration, $data, $request) {
+        $notifyPayment = false;
+        DB::transaction(function () use ($classRegistration, $data, $request, &$notifyPayment) {
             $schedule = ClassSchedule::lockForUpdate()->findOrFail($classRegistration->class_schedule_id);
             $record = ClassRegistration::lockForUpdate()->findOrFail($classRegistration->id);
             if ($record->payment?->verification_status !== 'pending' || !in_array($record->registration_status, ['pending', 'confirmed'], true)) {
                 throw ValidationException::withMessages(['decision' => 'Pengajuan sudah diproses atau tidak lagi dapat diverifikasi. Muat ulang detail reservasi.']);
             }
             $payment = $record->payment;
+            $notifyPayment = $data['decision'] === 'verified' && $payment && $payment->verification_status !== 'verified';
             if ($payment?->verification_status === 'rejected') {
                 throw ValidationException::withMessages(['decision' => 'Pengajuan ini sudah ditolak. Pelanggan perlu mendaftar lagi.']);
             }
@@ -166,6 +168,13 @@ class ClassRegistrationController extends Controller
                 $record->update(['registration_status' => 'cancelled']);
             }
         });
+        if ($notifyPayment) {
+            $approved = ClassRegistration::with(['user', 'payments', 'classSchedule.danceClass'])->findOrFail($classRegistration->id);
+            $payment = $approved->payments->firstWhere('payment_stage', 'initial');
+            $paid = (float) $approved->payments->where('verification_status', 'verified')->sum('amount');
+            app(\App\Services\PaymentAcceptanceNotifier::class)->send($approved->user, 'Reservasi kelas', $approved->classSchedule->danceClass->name,
+                (float) $payment->amount, (float) $approved->price, $paid);
+        }
         app(\App\Services\BookingCompletion::class)->run();
         return to_route('admin.class-registrations.index', ['tab' => $data['decision'] === 'rejected' || $classRegistration->fresh()->registration_status === 'completed' ? 'history' : 'active'])->with('success', $data['decision'] === 'verified' ? 'Pembayaran class terverifikasi dan reservasi dikonfirmasi.' : 'Pengajuan reservasi class ditolak. Pelanggan dapat mendaftar class lagi.');
     }
@@ -229,18 +238,26 @@ class ClassRegistrationController extends Controller
             'payment_proof' => ['required_unless:payment_method,cash', 'nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
         ]);
         $path = $request->file('payment_proof')?->store('settlement-proofs', 'local');
+        $notifyPaymentId = null;
         try {
-            DB::transaction(function () use ($request, $classRegistration, $data, $path) {
+            DB::transaction(function () use ($request, $classRegistration, $data, $path, &$notifyPaymentId) {
                 $record = ClassRegistration::lockForUpdate()->findOrFail($classRegistration->id);
                 $summary = app(\App\Services\PaymentSummary::class)->for($record);
                 if (!$summary['canSettle']) throw ValidationException::withMessages(['payment_method' => 'Tidak ada pelunasan yang dapat dicatat.']);
-                $record->settlements()->create(['amount' => $summary['remaining'], 'payment_method' => $data['payment_method'],
+                $settlement = $record->settlements()->create(['amount' => $summary['remaining'], 'payment_method' => $data['payment_method'],
                     'payment_proof' => $path ?? '', 'verification_status' => 'verified', 'payment_stage' => 'settlement', 'verified_by' => $request->user()->id,
                     'verified_by_name' => $request->user()->name, 'verified_at' => now()]);
+                $notifyPaymentId = $settlement->id;
             });
         } catch (\Throwable $exception) {
             if ($path) Storage::disk('local')->delete($path);
             throw $exception;
+        }
+        if ($notifyPaymentId) {
+            $approved = ClassRegistration::with(['user', 'payments', 'classSchedule.danceClass'])->findOrFail($classRegistration->id);
+            $paid = (float) $approved->payments->where('verification_status', 'verified')->sum('amount');
+            app(\App\Services\PaymentAcceptanceNotifier::class)->send($approved->user, 'Reservasi kelas', $approved->classSchedule->danceClass->name,
+                (float) $approved->payments->firstWhere('id', $notifyPaymentId)->amount, (float) $approved->price, $paid);
         }
         app(\App\Services\BookingCompletion::class)->run();
         return to_route('admin.class-registrations.show', $classRegistration)->with('success', 'Pelunasan class tercatat dan terverifikasi.');

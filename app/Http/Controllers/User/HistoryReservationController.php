@@ -5,7 +5,9 @@ namespace App\Http\Controllers\User;
 use App\Http\Controllers\Controller;
 use App\Models\ClassRegistration;
 use App\Models\Booking;
+use App\Models\Payment;
 use App\Services\PaymentSummary;
+use App\Services\InvoicePdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -29,6 +31,34 @@ class HistoryReservationController extends Controller
         $title = $type === 'studio' ? $schedule?->studio?->name : $schedule?->danceClass?->name;
         $summary = app(PaymentSummary::class)->for($record);
         return view('user.account.reservation-detail', compact('record', 'type', 'schedule', 'title', 'summary'));
+    }
+
+    public function invoice(Request $request, Payment $payment)
+    {
+        abort_unless($payment->verification_status === 'verified', 404);
+        $payment->load(['booking.user', 'booking.studio', 'classRegistration.user', 'classRegistration.classSchedule.danceClass', 'classRegistration.classSchedule.studio']);
+        $record = $payment->booking ?? $payment->classRegistration;
+        abort_unless($record && $record->user_id === $request->user()->id, 404);
+        $title = $payment->booking?->studio?->name ?? $payment->classRegistration?->classSchedule?->danceClass?->name ?? 'Reservasi';
+        $code = $payment->booking?->booking_code ?? ('CLS-'.$payment->class_registration_id);
+        $total = (float) ($payment->booking?->total_price ?? $payment->classRegistration?->price ?? 0);
+        $paid = (float) $record->payments()->where('verification_status', 'verified')->sum('amount');
+        $pdf = InvoicePdf::render([
+            'code' => $code,
+            'payment_id' => $payment->id,
+            'date' => ($payment->verified_at ?? $payment->updated_at)->timezone('Asia/Makassar')->format('d/m/Y H:i'),
+            'customer' => $record->user->name,
+            'email' => $record->user->email,
+            'title' => $title,
+            'stage' => Payment::STAGES[$payment->payment_stage] ?? $payment->payment_stage,
+            'method' => Booking::PAYMENT_METHODS[$payment->payment_method] ?? $payment->payment_method,
+            'amount' => $payment->amount,
+            'total' => $total,
+            'paid' => $paid,
+            'remaining' => max(0, $total - $paid),
+        ]);
+
+        return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="invoice-'.$code.'-'.$payment->id.'.pdf"']);
     }
 
     public function settle(Request $request, string $type, int $id)

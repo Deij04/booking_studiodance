@@ -16,7 +16,8 @@ class SettlementController extends Controller
     {
         abort_unless($settlement->payment_stage === 'settlement', 404);
         $data = $request->validate(['decision' => ['required', Rule::in(['verified', 'rejected'])]]);
-        DB::transaction(function () use ($settlement, $data, $request) {
+        $notify = false;
+        DB::transaction(function () use ($settlement, $data, $request, &$notify) {
             $parent = $settlement->booking ?? $settlement->classRegistration;
             abort_unless($parent, 404);
             $parent = $parent->newQuery()->lockForUpdate()->findOrFail($parent->id);
@@ -29,10 +30,22 @@ class SettlementController extends Controller
             if ($data['decision'] === 'verified') {
                 $summary = app(\App\Services\PaymentSummary::class)->for($parent);
                 if (abs($summary['remaining'] - (float) $settlement->amount) > 0.01) throw ValidationException::withMessages(['decision' => 'Nominal pelunasan tidak sesuai sisa pembayaran.']);
+                $notify = true;
             }
             $settlement->update(['verification_status' => $data['decision'], 'verified_by' => $request->user()->id,
                 'verified_by_name' => $request->user()->name, 'verified_at' => now()]);
         });
+        if ($notify) {
+            $approved = Payment::with(['booking.user', 'booking.studio', 'booking.payments', 'classRegistration.user', 'classRegistration.classSchedule.danceClass', 'classRegistration.payments'])->findOrFail($settlement->id);
+            $parent = $approved->booking ?? $approved->classRegistration;
+            $isBooking = (bool) $approved->booking;
+            $payments = $parent->payments;
+            $title = $isBooking ? $approved->booking->studio->name : $approved->classRegistration->classSchedule->danceClass->name;
+            $total = (float) ($isBooking ? $approved->booking->total_price : $approved->classRegistration->price);
+            $paid = (float) $payments->where('verification_status', 'verified')->sum('amount');
+            app(\App\Services\PaymentAcceptanceNotifier::class)->send($parent->user, $isBooking ? 'Booking studio' : 'Reservasi kelas', $title,
+                (float) $approved->amount, $total, $paid);
+        }
         app(\App\Services\BookingCompletion::class)->run();
         return back()->with('success', 'Status pelunasan diperbarui.');
     }

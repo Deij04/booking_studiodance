@@ -39,6 +39,8 @@
         .submit-button { width:100%; height:clamp(43px,4.7vh,48px); margin-top:clamp(48px,10vh,100px); border:0; border-radius:9px; background:linear-gradient(100deg,#f4ce47 0%,#c6a32f 56%,#8c7119 100%); color:#111; font-size:clamp(18px,1.5vw,23px); font-weight:600; cursor:pointer; transition:filter .2s,transform .2s; }
         .submit-button:hover { filter:brightness(1.08); }
         .submit-button:active { transform:translateY(1px); }
+        .google-button { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; min-height:46px; margin-top:12px; border:1px solid #555; border-radius:9px; background:#fff; color:#222; font-size:15px; font-weight:500; text-decoration:none; }
+        .google-button:hover { background:#f2f2f2; }
         .register { margin:clamp(7px,1vh,10px) 0 0; font-size:clamp(12px,1.15vw,16px); font-weight:300; text-align:center; }
         .register a { text-decoration:none; }
         footer { position:absolute; right:clamp(52px,6.2vw,96px); bottom:clamp(26px,6vh,62px); left:clamp(52px,6.2vw,96px); width:min(calc(100% - 104px),400px); margin:0 auto; border-top:1px solid rgba(255,255,255,.08); padding-top:clamp(12px,2.2vh,21px); color:var(--gold); font-size:clamp(8px,.75vw,11px); text-align:center; }
@@ -129,6 +131,7 @@
                     </div>
                     <div class="forgot"><a href="{{ route('password.request') }}">Forgot Password</a></div>
                     <button class="submit-button" type="submit">Login</button>
+                    <a class="google-button" href="{{ route('google.redirect') }}"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5h6.7c3.9-3.6 6-8.8 6-14.9Z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.7l-6.7-5c-1.8 1.2-4.1 2-6.8 2-5.2 0-9.6-3.5-11.2-8.2H5.9v5.2A20 20 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.8 28.1a12 12 0 0 1 0-8.2v-5.2H5.9a20 20 0 0 0 0 18.6l6.9-5.2Z"/><path fill="#EA4335" d="M24 11.7c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 5.7 29.5 4 24 4A20 20 0 0 0 5.9 14.7l6.9 5.2C14.4 15.2 18.8 11.7 24 11.7Z"/></svg>Login dengan Google</a>
                     <p class="register">Don't have an account? <a href="{{ route('register') }}">Register</a></p>
                 </form>
             </div>

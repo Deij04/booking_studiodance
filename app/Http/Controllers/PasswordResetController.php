@@ -7,6 +7,7 @@ use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
 
 class PasswordResetController extends Controller
 {
@@ -18,7 +19,12 @@ class PasswordResetController extends Controller
     public function email(Request $request)
     {
         $request->validate(['email' => ['required', 'email', 'max:255']]);
-        $status = Password::sendResetLink($request->only('email'));
+        try {
+            $status = Password::sendResetLink($request->only('email'));
+        } catch (\Throwable $exception) {
+            Log::warning('Password reset email could not be sent.', ['exception' => $exception::class]);
+            return back()->withErrors(['email' => 'Email reset password belum dapat dikirim. Periksa konfigurasi SMTP.'])->onlyInput('email');
+        }
 
         if (! in_array($status, [Password::ResetLinkSent, Password::InvalidUser], true)) {
             return back()->withErrors(['email' => __($status)])->onlyInput('email');
