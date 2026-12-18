@@ -23,7 +23,9 @@ class AuthController extends Controller
         ]);
 
         if (Auth::attempt([...$credentials, 'status' => 'active'], $request->boolean('remember'))) {
-            if (! $request->user()->hasVerifiedEmail()) {
+            // Staff accounts are provisioned by an administrator, so email
+            // activation should not block access to the admin dashboard.
+            if (! $request->user()->can('access-admin') && ! $request->user()->hasVerifiedEmail()) {
                 Auth::logout();
                 return to_route('verification.notice', ['email' => $credentials['email']])
                     ->with('status', 'Aktifkan email Anda melalui tautan yang kami kirim sebelum login.');
