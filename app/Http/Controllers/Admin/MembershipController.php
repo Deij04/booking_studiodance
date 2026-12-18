@@ -42,7 +42,11 @@ class MembershipController extends Controller
     {
         return view('admin.memberships.form', [
             'membership' => new Membership,
-            'users' => User::where('role', 'customer')->where('status', 'active')->orderBy('name')->get(),
+            'users' => User::where('role', 'customer')->where('status', 'active')
+                ->whereDoesntHave('memberships', fn ($query) => $query->where('status', 'pending')
+                    ->orWhere(fn ($active) => $active->where('status', 'active')
+                        ->where(fn ($period) => $period->whereNull('end_date')->orWhereDate('end_date', '>=', today()))))
+                ->orderBy('name')->get(),
             'plans' => MembershipPlan::where('status', 'active')->orderBy('name')->get(),
         ]);
     }
@@ -71,7 +75,9 @@ class MembershipController extends Controller
 
     public function edit(Membership $membership)
     {
-        return view('admin.memberships.form', ['membership' => $membership->load(['user', 'membershipPlan']), 'plans' => MembershipPlan::where('status', 'active')->where('id', '!=', $membership->membership_plan_id)->orderBy('name')->get()]);
+        $this->ensureEditable($membership);
+
+        return view('admin.memberships.form', ['membership' => $membership->load(['user', 'membershipPlan']), 'plans' => MembershipPlan::where('status', 'active')->where('id', '!=', $membership->membership_plan_id)->where('price', '>=', $membership->price)->orderBy('name')->get()]);
     }
 
     public function paymentProof(Membership $membership)
@@ -83,6 +89,7 @@ class MembershipController extends Controller
 
     public function transfer(Request $request, Membership $membership)
     {
+        $this->ensureEditable($membership);
         $data = $request->validate([
             'target_plan_id' => ['required', 'integer', Rule::notIn([$membership->membership_plan_id]), Rule::exists('membership_plans', 'id')->whereNull('deleted_at')->where('status', 'active')],
         ]);
@@ -92,21 +99,22 @@ class MembershipController extends Controller
             if ($target->status !== 'active' || $target->id === $current->membership_plan_id) {
                 throw ValidationException::withMessages(['target_plan_id' => 'Pilih paket aktif yang berbeda.']);
             }
+            if ((float) $target->price < (float) $current->price) {
+                throw ValidationException::withMessages(['target_plan_id' => 'Paket tujuan tidak boleh lebih murah dari harga membership saat ini.']);
+            }
             $current->update(['membership_plan_id' => $target->id]);
         });
 
         return to_route('admin.memberships.edit', $membership)->with('success', 'Member berhasil dialihkan ke paket lain.');
     }
 
-    public function update(Request $request, Membership $membership)
+    public function cancel(Membership $membership)
     {
-        $data = $request->validate([
-            'payment_status' => ['required', Rule::in(['unpaid', 'paid'])],
-            'status' => ['required', Rule::in(array_keys(Membership::STATUSES))],
-        ]);
-        $this->changeStatus($membership, $data);
+        $this->ensureEditable($membership);
 
-        return to_route('admin.memberships.index')->with('success', 'Membership berhasil diperbarui.');
+        $this->changeStatus($membership, ['status' => 'cancelled', 'payment_status' => $membership->payment_status]);
+
+        return to_route('admin.memberships.index')->with('success', 'Membership berhasil dibatalkan. Status pembayaran tetap tersimpan.');
     }
 
     public function decide(Request $request, Membership $membership)
@@ -184,5 +192,10 @@ class MembershipController extends Controller
             ->whereDate('start_date', '<=', $end)->whereDate('end_date', '>=', $start)->exists()) {
             throw ValidationException::withMessages(['start_date' => 'Customer sudah memiliki membership pada periode tersebut. Pilih tanggal setelah membership sebelumnya berakhir.']);
         }
+    }
+
+    private function ensureEditable(Membership $membership): void
+    {
+        abort_if($membership->status === 'cancelled' || $membership->effective_status === 'expired', 404);
     }
 }

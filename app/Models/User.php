@@ -52,4 +52,10 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(Membership::class);
     }
+
+    public function hasCompleteProfile(): bool
+    {
+        return filled($this->name) && filled($this->email) && filled($this->phone)
+            && filled($this->state) && filled($this->address);
+    }
 }

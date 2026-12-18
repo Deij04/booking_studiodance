@@ -14,10 +14,16 @@ class CustomerMembershipController extends Controller
     public function index(Request $request)
     {
         $this->authorizeCustomer($request);
+        $hasOpenMembership = $request->user()->memberships()->where(fn ($query) => $query
+            ->where('status', 'pending')
+            ->orWhere(fn ($active) => $active->where('status', 'active')
+                ->where(fn ($period) => $period->whereNull('end_date')->orWhereDate('end_date', '>=', today()))))
+            ->exists();
 
         return view('user.memberships.index', [
             'plans' => MembershipPlan::with('studio')->where('status', 'active')->orderBy('price')->get(),
             'memberships' => $request->user()->memberships()->with('membershipPlan')->latest('id')->paginate(10),
+            'hasOpenMembership' => $hasOpenMembership,
         ]);
     }
 
@@ -25,6 +31,13 @@ class CustomerMembershipController extends Controller
     {
         $this->authorizeCustomer($request);
         abort_unless($membershipPlan->status === 'active', 404);
+        if ($request->user()->memberships()->where(fn ($query) => $query
+            ->where('status', 'pending')
+            ->orWhere(fn ($active) => $active->where('status', 'active')
+                ->where(fn ($period) => $period->whereNull('end_date')->orWhereDate('end_date', '>=', today()))))
+            ->exists()) {
+            return to_route('memberships.index')->withErrors(['membership' => 'Anda masih memiliki pengajuan tertunda atau membership aktif. Ajukan kembali setelah membership sebelumnya dibatalkan atau berakhir.']);
+        }
 
         return view('user.memberships.payment', ['plan' => $membershipPlan->load('studio')]);
     }
@@ -32,6 +45,13 @@ class CustomerMembershipController extends Controller
     public function store(Request $request, MembershipEnrollment $enrollment)
     {
         $this->authorizeCustomer($request);
+        if ($request->user()->memberships()->where(fn ($query) => $query
+            ->where('status', 'pending')
+            ->orWhere(fn ($active) => $active->where('status', 'active')
+                ->where(fn ($period) => $period->whereNull('end_date')->orWhereDate('end_date', '>=', today()))))
+            ->exists()) {
+            return to_route('memberships.index')->withErrors(['membership' => 'Anda masih memiliki pengajuan tertunda atau membership aktif. Ajukan kembali setelah membership sebelumnya dibatalkan atau berakhir.']);
+        }
         $data = $request->validate([
             'membership_plan_id' => ['required', Rule::exists('membership_plans', 'id')->where('status', 'active')],
             'payment_proof' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],

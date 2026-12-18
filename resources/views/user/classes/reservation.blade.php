@@ -3,7 +3,7 @@
 @section('content')
 <main class="reservation-page">
     <header class="reservation-heading"><h1 data-class-heading>Choose Your Session</h1><p>{{ $danceClass->name }} &middot; Rp {{ number_format($danceClass->price, 0, ',', '.') }} / session</p></header>
-    @if($classMembership)<p class="reservation-errors" style="border-color:#b99a2b;color:#e8cf70">Member aktif: class gratis untuk sesi dalam periode membership. Sisa kuota: {{ $classMembership->remaining_classes === null ? 'tanpa batas' : $classMembership->remaining_classes.' kelas' }}. Tetap pilih jadwal yang tersedia.</p>@endif
+    @if($classMembership)<p class="reservation-errors" style="border-color:#b99a2b;color:#e8cf70">Member aktif: class gratis untuk sesi sampai {{ $classMembership->end_date?->format('d/m/Y') }}. Sisa kuota: {{ $classMembership->remaining_classes === null ? 'tanpa batas' : $classMembership->remaining_classes.' kelas' }}. Pilih jadwal dalam periode tersebut.</p>@endif
     @if($alreadyRegistered)<p class="reservation-errors" role="alert">Anda sudah memiliki reservasi pada class ini yang menunggu atau dikonfirmasi. Tidak dapat mendaftar lagi pada jadwal lain.</p>@endif
     <form data-class-reservation data-price="{{ $danceClass->price }}" data-member-start="{{ $classMembership?->start_date?->toDateString() }}" data-member-end="{{ $classMembership?->end_date?->toDateString() }}" data-resume="{{ $errors->any() && old('class_schedule_id') ? 'payment' : 'sessions' }}" action="{{ route('user.classes.store', $danceClass) }}" method="POST" enctype="multipart/form-data">
         @csrf
@@ -18,7 +18,7 @@
                         <input type="radio" name="class_schedule_id" value="{{ $schedule->id }}" data-date-key="{{ $schedule->date }}" data-date="{{ \Illuminate\Support\Carbon::parse($schedule->date)->format('l, d F Y') }}" data-time="{{ substr($schedule->start_time, 0, 5) }} - {{ substr($schedule->end_time, 0, 5) }}" data-studio="{{ $schedule->studio->name }}" @disabled($unavailable) @checked(!$unavailable && old('class_schedule_id', request('schedule_id')) == $schedule->id)>
                         <span><strong>{{ \Illuminate\Support\Carbon::parse($schedule->date)->format('l, d F Y') }}</strong><span>{{ substr($schedule->start_time, 0, 5) }} &ndash; {{ substr($schedule->end_time, 0, 5) }}</span><span>{{ $schedule->studio->name }}</span><small>{{ in_array($schedule->id, $registeredIds) ? 'Already registered' : max(0, $schedule->capacity - $schedule->occupied).' spots left' }}</small></span>
                     </label>
-                @empty<p>No upcoming sessions available.</p>@endforelse
+                @empty<p>Tidak ada jadwal class mendatang yang tersedia. Benefit membership hanya dapat dipakai pada jadwal yang tersedia dan masih dalam masa berlaku.</p>@endforelse
             </div>
             <div class="reservation-actions"><button type="button" data-class-next="details" disabled>Next</button></div>
         </section>

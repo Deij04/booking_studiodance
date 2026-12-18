@@ -24,6 +24,9 @@
         .nav-links>a[aria-current]{font-weight:800}
         .account-dropdown{position:relative;text-transform:none}
         .account-trigger{display:grid;grid-template-columns:minmax(0,1fr) 24px 16px;align-items:center;gap:12px;max-width:240px;min-height:44px;padding:8px 16px;list-style:none;border:1px solid rgba(240,198,58,.4);border-radius:999px;background:#5b4d23;color:var(--text);font-weight:600;cursor:pointer}
+        .account-trigger.has-incomplete-profile{grid-template-columns:minmax(0,1fr) 10px 24px 16px}
+        .account-profile-alert{display:inline-block;width:9px;height:9px;border:1px solid #fecaca;border-radius:50%;background:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.18)}
+        .account-profile-warning{margin-left:auto;padding:3px 8px;border-radius:999px;background:#7f1d1d;color:#fecaca;font-size:10px;font-weight:700;text-transform:uppercase}
         .account-trigger::-webkit-details-marker{display:none}
         .account-trigger>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .account-trigger svg{width:24px;height:24px;flex-shrink:0;fill:var(--gold)}

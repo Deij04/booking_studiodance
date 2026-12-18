@@ -19,12 +19,14 @@ class MembershipEnrollment
             if ($user->role !== 'customer' || $user->status !== 'active' || $plan->status !== 'active') {
                 throw ValidationException::withMessages(['membership_plan_id' => 'Pilih customer dan paket yang masih aktif.']);
             }
+            if ($user->memberships()->where(fn ($query) => $query
+                ->where('status', 'pending')
+                ->orWhere(fn ($active) => $active->where('status', 'active')
+                    ->where(fn ($period) => $period->whereNull('end_date')->orWhereDate('end_date', '>=', today()))))
+                ->exists()) {
+                throw ValidationException::withMessages(['membership_plan_id' => 'Customer masih memiliki pengajuan tertunda atau membership aktif. Pengajuan baru hanya dapat dibuat setelah membership sebelumnya dibatalkan atau berakhir.']);
+            }
             if (empty($data['start_date'])) {
-                if ($user->memberships()->where(fn ($query) => $query->where('status', 'pending')
-                    ->orWhere(fn ($query) => $query->where('status', 'active')->whereDate('end_date', '>=', today())))->exists()) {
-                    throw ValidationException::withMessages(['membership_plan_id' => 'You already have a pending application or an active membership.']);
-                }
-
                 return Membership::create([
                     'user_id' => $user->id, 'membership_plan_id' => $plan->id,
                     'studio_id' => $plan->studio_id, 'quota_minutes' => ($plan->quota_hours ?? 0) * 60, 'free_classes' => $plan->free_classes, 'class_quota' => $plan->class_quota,
@@ -33,11 +35,6 @@ class MembershipEnrollment
                 ]);
             }
             $end = Carbon::parse($data['start_date'])->addDays($plan->duration_days - 1)->toDateString();
-            if ($user->memberships()->whereIn('status', ['pending', 'active'])
-                ->whereDate('start_date', '<=', $end)->whereDate('end_date', '>=', $data['start_date'])->exists()) {
-                throw ValidationException::withMessages(['start_date' => 'Sudah ada membership pada periode tersebut. Pilih tanggal setelah membership sebelumnya berakhir.']);
-            }
-
             return Membership::create([
                 'user_id' => $user->id, 'membership_plan_id' => $plan->id,
                     'studio_id' => $plan->studio_id, 'quota_minutes' => ($plan->quota_hours ?? 0) * 60, 'free_classes' => $plan->free_classes, 'class_quota' => $plan->class_quota,
