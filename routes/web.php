@@ -67,8 +67,10 @@ Route::get('/dashboard', function (Request $request) {
     ->name('dashboard');
 
 Route::middleware(['auth', 'can:access-admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/payment-settings', [\App\Http\Controllers\Admin\PaymentSettingController::class, 'edit'])->name('payment-settings.edit');
-    Route::put('/payment-settings', [\App\Http\Controllers\Admin\PaymentSettingController::class, 'update'])->name('payment-settings.update');
+    Route::middleware('can:manage-payment-settings')->group(function () {
+        Route::get('/payment-settings', [\App\Http\Controllers\Admin\PaymentSettingController::class, 'edit'])->name('payment-settings.edit');
+        Route::put('/payment-settings', [\App\Http\Controllers\Admin\PaymentSettingController::class, 'update'])->name('payment-settings.update');
+    });
     Route::patch('/settlements/{settlement}', [\App\Http\Controllers\Admin\SettlementController::class, 'decide'])->name('settlements.decide');
     Route::get('/settlements/{settlement}/proof', [\App\Http\Controllers\Admin\SettlementController::class, 'proof'])->name('settlements.proof');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');

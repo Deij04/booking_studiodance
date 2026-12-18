@@ -23,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::define('access-admin', fn (User $user): bool => in_array($user->role, ['admin', 'super_admin'], true));
+        Gate::define('manage-payment-settings', fn (User $user): bool => $user->role === 'super_admin');
         try {
             if (Schema::hasTable('payment_settings') && ($settings = \App\Models\PaymentSetting::query()->first())) {
                 config(['booking.bank_name' => $settings->bank_name, 'booking.bank_account_number' => $settings->bank_account_number,
