@@ -26,7 +26,11 @@ class PasswordResetController extends Controller
             return back()->withErrors(['email' => 'Email reset password belum dapat dikirim. Periksa konfigurasi SMTP.'])->onlyInput('email');
         }
 
-        if (! in_array($status, [Password::ResetLinkSent, Password::InvalidUser], true)) {
+        if ($status === Password::InvalidUser) {
+            return back()->withErrors(['email' => 'Email tersebut belum terdaftar. Periksa kembali atau buat akun terlebih dahulu.'])->onlyInput('email');
+        }
+
+        if ($status !== Password::ResetLinkSent) {
             return back()->withErrors(['email' => __($status)])->onlyInput('email');
         }
 

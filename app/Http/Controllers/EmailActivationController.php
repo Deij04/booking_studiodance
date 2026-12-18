@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Cache;
 
 class EmailActivationController extends Controller
 {
@@ -44,10 +45,21 @@ class EmailActivationController extends Controller
 
     public function sendActivation(User $user): void
     {
+        // Ignore duplicate registration/resend requests arriving close together.
+        $lockKey = 'account-activation-email:' . $user->getKey();
+        if (! Cache::add($lockKey, true, now()->addMinute())) {
+            return;
+        }
+
         $url = URL::temporarySignedRoute('verification.activate', now()->addHours(24), [
             'user' => $user->getKey(),
             'hash' => sha1($user->email),
         ]);
-        Mail::to($user->email)->send(new AccountActivationMail($user, $url));
+        try {
+            Mail::to($user->email)->send(new AccountActivationMail($user, $url));
+        } catch (\Throwable $exception) {
+            Cache::forget($lockKey);
+            throw $exception;
+        }
     }
 }

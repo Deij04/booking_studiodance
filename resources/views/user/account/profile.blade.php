@@ -7,11 +7,27 @@
 <style>
 .profile-membership{padding-top:20px;margin-bottom:24px;border-top:1px solid #ffffff12;font-size:13px;line-height:1.8}.profile-membership strong{color:var(--gold);font-weight:600}
 .profile-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:24px 0 0;overflow-wrap:anywhere}.profile-details dt{color:var(--muted);font-size:13px;margin-bottom:8px}.profile-details dd{margin:0;font-size:14px}.profile-details .wide{grid-column:1/-1}.profile-actions a{font-size:14px;min-height:48px}.profile-cancel{color:var(--muted)}@media(max-width:760px){.profile-details{grid-template-columns:1fr}.profile-actions a.btn{width:100%}}
+.profile-welcome{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:#000b}.profile-welcome-card{position:relative;width:min(500px,100%);padding:32px;border:1px solid #f0c63a66;border-radius:22px;background:#191817;box-shadow:0 24px 80px #0009;text-align:center}.profile-welcome-card h2{margin:0 0 12px;color:var(--gold);font-size:26px}.profile-welcome-card p{margin:0;color:var(--muted);font-size:14px;line-height:1.8}.profile-welcome-card button{margin-top:24px;min-height:46px;padding:0 22px;border:0;border-radius:999px;background:var(--gold);color:#171717;font:600 14px Poppins,sans-serif;cursor:pointer}.profile-welcome-close{position:absolute;top:10px;right:14px;border:0;background:transparent;color:#aaa;font-size:24px;cursor:pointer}
+.profile-incomplete-notice{margin-bottom:20px;padding:13px 16px;border:1px solid #ef444466;border-radius:12px;background:#3b1518;color:#fecaca;font-size:13px;line-height:1.6}.profile-field.is-missing label{color:#fca5a5}.profile-field.is-missing input,.profile-field.is-missing textarea{border-color:#ef4444;background:#241214}.profile-field.is-missing input:focus,.profile-field.is-missing textarea:focus{outline-color:#ef4444}.profile-missing-hint,.profile-missing-value{color:#f87171!important;font-size:12px;font-weight:600}
 </style>
 <main class="section profile-page">
+    @if(session('google_registration_welcome'))
+        <div class="profile-welcome" data-profile-welcome>
+            <section class="profile-welcome-card" role="dialog" aria-modal="true" aria-labelledby="profile-welcome-title" aria-describedby="profile-welcome-message">
+                <button class="profile-welcome-close" type="button" data-close-profile-welcome aria-label="Tutup">&times;</button>
+                <h2 id="profile-welcome-title">Selamat, registrasi berhasil!</h2>
+                <p id="profile-welcome-message">Lengkapi nomor telepon, provinsi, dan alamat pada profilmu sebelum mulai membuat booking.</p>
+                <button type="button" data-close-profile-welcome>Lengkapi profil</button>
+            </section>
+        </div>
+        <script>
+            document.querySelectorAll('[data-close-profile-welcome]').forEach((button) => button.addEventListener('click', () => document.querySelector('[data-profile-welcome]')?.remove()));
+        </script>
+    @endif
     <h1 class="section-title">My <span class="gold">Profile</span></h1>
     <p class="sub">Kelola informasi pribadimu dan bersiap untuk sesi dance berikutnya.</p>
     @if(session('status'))<div class="profile-notice" role="status">{{ session('status') }}</div>@endif
+    @if(!$user->hasCompleteProfile())<p class="profile-incomplete-notice" role="status">Profil belum lengkap. Data yang belum diisi ditandai merah; lengkapi sebelum membuat booking.</p>@endif
     <div class="profile-grid">
         <aside class="profile-card profile-summary" aria-label="Ringkasan profil">
             <div class="profile-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</div>
@@ -29,13 +45,15 @@
                 @csrf @method('PATCH')
                 <div class="profile-fields">
                     @foreach(['name' => 'Nama lengkap', 'email' => 'Email', 'phone' => 'Nomor telepon', 'state' => 'Provinsi', 'address' => 'Alamat'] as $field => $label)
-                        <div class="profile-field {{ $field === 'address' ? 'wide' : '' }}">
-                            <label for="profile-{{ $field }}">{{ $label }}{{ in_array($field, ['name', 'email']) ? ' *' : '' }}</label>
+                        @php($fieldMissing = blank(old($field, $user->$field)))
+                        <div class="profile-field {{ $field === 'address' ? 'wide' : '' }} {{ $fieldMissing ? 'is-missing' : '' }}">
+                            <label for="profile-{{ $field }}">{{ $label }}{{ in_array($field, ['name', 'email']) || ($user->google_id && in_array($field, ['phone', 'state', 'address'])) ? ' *' : '' }}</label>
                             @if($field === 'address')
-                                <textarea id="profile-{{ $field }}" name="{{ $field }}" maxlength="500" autocomplete="street-address" @error($field) aria-invalid="true" aria-describedby="error-{{ $field }}" @enderror>{{ old($field, $user->$field) }}</textarea>
+                                <textarea id="profile-{{ $field }}" name="{{ $field }}" maxlength="500" autocomplete="street-address" @if($user->google_id) required @endif @error($field) aria-invalid="true" aria-describedby="error-{{ $field }}" @enderror>{{ old($field, $user->$field) }}</textarea>
                             @else
-                                <input id="profile-{{ $field }}" name="{{ $field }}" type="{{ $field === 'email' ? 'email' : ($field === 'phone' ? 'tel' : 'text') }}" value="{{ old($field, $user->$field) }}" maxlength="{{ $field === 'phone' ? 25 : ($field === 'state' ? 100 : 255) }}" autocomplete="{{ ['name' => 'name', 'email' => 'email', 'phone' => 'tel', 'state' => 'address-level1'][$field] }}" @if(in_array($field, ['name', 'email'])) required @endif @error($field) aria-invalid="true" aria-describedby="error-{{ $field }}" @enderror>
+                                <input id="profile-{{ $field }}" name="{{ $field }}" type="{{ $field === 'email' ? 'email' : ($field === 'phone' ? 'tel' : 'text') }}" value="{{ old($field, $user->$field) }}" maxlength="{{ $field === 'phone' ? 25 : ($field === 'state' ? 100 : 255) }}" autocomplete="{{ ['name' => 'name', 'email' => 'email', 'phone' => 'tel', 'state' => 'address-level1'][$field] }}" @if(in_array($field, ['name', 'email']) || ($user->google_id && in_array($field, ['phone', 'state']))) required @endif @error($field) aria-invalid="true" aria-describedby="error-{{ $field }}" @enderror>
                             @endif
+                            @if($fieldMissing)<span class="profile-missing-hint">{{ $user->google_id ? 'Belum diisi · wajib diisi' : 'Belum diisi' }}</span>@endif
                             @error($field)<span class="profile-error" id="error-{{ $field }}" role="alert">{{ $message }}</span>@enderror
                         </div>
                     @endforeach
@@ -45,7 +63,7 @@
             @else
                 <dl class="profile-details">
                     @foreach(['name' => 'Nama lengkap', 'email' => 'Email', 'phone' => 'Nomor telepon', 'state' => 'Provinsi', 'address' => 'Alamat'] as $field => $label)
-                        <div class="{{ $field === 'address' ? 'wide' : '' }}"><dt>{{ $label }}</dt><dd>{{ $user->$field ?: 'Belum diisi' }}</dd></div>
+                        <div class="{{ $field === 'address' ? 'wide' : '' }}"><dt>{{ $label }}</dt><dd>@if(filled($user->$field)){{ $user->$field }}@else<span class="profile-missing-value">Belum diisi</span>@endif</dd></div>
                     @endforeach
                 </dl>
                 <div class="profile-actions"><span>Perbarui data saat diperlukan.</span><a class="btn btn-fill" href="{{ route('user.profile', ['edit' => 1]) }}">Edit profil</a></div>

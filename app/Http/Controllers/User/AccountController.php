@@ -34,13 +34,15 @@ class AccountController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'phone' => ['nullable', 'string', 'max:25'],
-            'address' => ['nullable', 'string', 'max:500'],
-            'state' => ['nullable', 'string', 'max:100'],
+            'phone' => [$user->google_id ? 'required' : 'nullable', 'string', 'max:25'],
+            'address' => [$user->google_id ? 'required' : 'nullable', 'string', 'max:500'],
+            'state' => [$user->google_id ? 'required' : 'nullable', 'string', 'max:100'],
         ]);
 
         $user->update($validated);
 
-        return to_route('user.profile')->with('status', 'Profil berhasil diperbarui.');
+        $destination = $request->session()->pull('profile_completion_intended', route('user.profile'));
+
+        return redirect()->to($destination)->with('status', 'Profil berhasil diperbarui.');
     }
 }

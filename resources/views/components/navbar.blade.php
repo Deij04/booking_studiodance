@@ -18,9 +18,9 @@
             <a class="btn btn-login" href="{{ route('login') }}">Login</a>
         @else
             <details class="account-dropdown">
-                <summary class="account-trigger"><span>{{ auth()->user()->name }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg><svg class="account-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
+                <summary class="account-trigger {{ auth()->user()->hasCompleteProfile() ? '' : 'has-incomplete-profile' }}"><span>{{ auth()->user()->name }}</span>@if(!auth()->user()->hasCompleteProfile())<span class="account-profile-alert" role="img" aria-label="Profil belum lengkap" title="Profil belum lengkap"></span>@endif<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg><svg class="account-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
                 <div class="account-menu">
-                    <a href="{{ route('user.profile') }}">Profile</a>
+                    <a href="{{ route('user.profile') }}">Profile @if(!auth()->user()->hasCompleteProfile())<span class="account-profile-warning">Lengkapi</span>@endif</a>
                     <a href="{{ route('user.history') }}">History</a>
                     @can('access-admin')<a href="{{ route('admin.dashboard') }}">Dashboard</a>@endcan
                     <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit">Log Out</button></form>

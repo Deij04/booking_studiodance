@@ -49,6 +49,7 @@
     </header>
     @if(session('success'))<p role="status" class="membership-notice">{{ session('success') }}</p>@endif
     @if($errors->any())<div role="alert" class="membership-notice membership-notice-error"><ul>@foreach($errors->all() as $error)<li>{{ __($error) }}</li>@endforeach</ul></div>@endif
+    @if($hasOpenMembership)<p role="status" class="membership-notice">Anda masih memiliki pengajuan tertunda atau membership aktif. Selesaikan, batalkan, atau tunggu sampai masa aktifnya berakhir sebelum mengajukan lagi. Riwayat yang sudah dibatalkan atau berakhir tidak menghalangi pengajuan baru.</p>@endif
     <div class="membership-plan-grid">
         @forelse($plans as $plan)
             <article class="membership-plan">
@@ -69,7 +70,11 @@
                     @endif
                     <li>Valid for {{ $plan->duration_days }} days from admin approval.</li>
                 </ul>
-                <a href="{{ route('memberships.payment', $plan) }}" class="membership-book" style="box-sizing:border-box;text-align:center;text-decoration:none;margin-top:auto">Lanjut ke Pembayaran</a>
+                @if($hasOpenMembership)
+                    <button type="button" class="membership-book" style="margin-top:auto;opacity:.5;cursor:not-allowed" disabled>Membership Masih Berlaku</button>
+                @else
+                    <a href="{{ route('memberships.payment', $plan) }}" class="membership-book" style="box-sizing:border-box;text-align:center;text-decoration:none;margin-top:auto">Lanjut ke Pembayaran</a>
+                @endif
             </article>
         @empty
             <p>No membership plans are currently available.</p>

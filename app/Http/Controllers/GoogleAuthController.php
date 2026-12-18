@@ -14,6 +14,18 @@ class GoogleAuthController extends Controller
     public function redirect(Request $request)
     {
         abort_unless(config('services.google.client_id') && config('services.google.client_secret'), 503, 'Login Google belum dikonfigurasi.');
+
+        // Keep the browser on the same host as the registered callback so the
+        // session cookie carrying OAuth state is sent back to this app.
+        $callback = parse_url(config('services.google.redirect'));
+        if (! empty($callback['scheme']) && ! empty($callback['host'])) {
+            $callbackOrigin = $callback['scheme'].'://'.$callback['host']
+                .(isset($callback['port']) ? ':'.$callback['port'] : '');
+            if (strcasecmp(rtrim($request->getSchemeAndHttpHost(), '/'), rtrim($callbackOrigin, '/')) !== 0) {
+                return redirect()->away($callbackOrigin.route('google.redirect', [], false));
+            }
+        }
+
         $state = Str::random(40);
         $request->session()->put('google_oauth_state', $state);
         $query = http_build_query([
@@ -64,6 +76,7 @@ class GoogleAuthController extends Controller
         abort_unless($googleId && $email && filter_var($email, FILTER_VALIDATE_EMAIL) && filter_var($profile['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN), 403, 'Google harus memberikan alamat email yang sudah diverifikasi.');
 
         $user = User::where('google_id', $googleId)->first() ?? User::where('email', $email)->first();
+        $newGoogleRegistration = ! $user;
         if ($user && $user->google_id && ! hash_equals($user->google_id, $googleId)) {
             return to_route('login')->withErrors(['email' => 'Email tersebut sudah terhubung ke akun Google lain.']);
         }
@@ -84,6 +97,14 @@ class GoogleAuthController extends Controller
 
         Auth::login($user, true);
         $request->session()->regenerate();
+
+        if (! $user->hasCompleteProfile()) {
+            $response = to_route('user.profile', ['edit' => 1]);
+
+            return $newGoogleRegistration
+                ? $response->with('google_registration_welcome', true)
+                : $response->with('status', 'Lengkapi profil sebelum mulai membuat booking.');
+        }
 
         return redirect()->route($user->can('access-admin') ? 'admin.dashboard' : 'landing');
     }

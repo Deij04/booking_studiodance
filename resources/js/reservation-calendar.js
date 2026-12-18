@@ -170,12 +170,16 @@ if (form) {
         find('#payment-type-summary').textContent = find('#payment_type').selectedOptions[0].textContent;
         const method = find('#payment_method');
         find('#payment-method-summary').textContent = method.selectedOptions[0].textContent;
-        const money = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(studio.dataset.price) * duration() / 60);
+        const regularTotal = Number(studio.dataset.price) * duration() / 60;
+        const money = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(regularTotal);
         find('#payment-studio-total').textContent = money;
         find('#payment-rental-total').textContent = money;
-        const total = memberBooking() ? 0 : Number(studio.dataset.price) * duration() / 60;
+        const total = memberBooking() ? 0 : regularTotal;
         const due = Math.round(total * (find('#payment_type').value === 'dp' ? 0.5 : 1) * 100) / 100;
         const currency = value => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 2 }).format(value);
+        find('#reservation-price').textContent = currency(total);
+        find('#membership-discount-row').hidden = !memberBooking();
+        find('#membership-discount-total').textContent = `− ${currency(regularTotal)}`;
         find('#payment-due-label').textContent = find('#payment_type').value === 'dp' ? 'Bayar DP (50%)' : 'Bayar Lunas';
         find('#payment-due').textContent = currency(due);
         find('#payment-remaining').textContent = currency(Math.round((total - due) * 100) / 100);
@@ -183,7 +187,7 @@ if (form) {
         find('#payment-date').textContent = new Date(`${date.value}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
         find('#payment-time').textContent = `${start.value} - ${end.value} (${hours.value}h)`;
         const image = find('#payment-method-image');
-        if (memberBooking()) { find('#payment-due-label').textContent = `Kuota dipakai: ${hours.value} jam`; find('#payment-studio-total').textContent = currency(0); find('#payment-rental-total').textContent = currency(0); find('#reservation-price').textContent = currency(0); }
+        if (memberBooking()) find('#payment-due-label').textContent = `Kuota dipakai: ${hours.value} jam`;
         find('[data-qris-panel]').hidden = method.value !== 'qris';
         find('[data-bank-panel]').hidden = method.value !== 'bank_transfer';
         image.src = image.dataset.qrisSrc;

@@ -45,11 +45,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/history/{type}/{id}', [\App\Http\Controllers\User\HistoryReservationController::class, 'show'])->where('type', 'studio|class')->whereNumber('id')->name('user.history.detail');
     Route::get('/payments/{payment}/invoice', [\App\Http\Controllers\User\HistoryReservationController::class, 'invoice'])->name('user.payments.invoice');
     Route::post('/history/{type}/{id}/settlement', [\App\Http\Controllers\User\HistoryReservationController::class, 'settle'])->where('type', 'studio|class')->whereNumber('id')->name('user.history.settle');
-    Route::get('/classes/{danceClass}/reserve', [\App\Http\Controllers\User\ClassReservationController::class, 'create'])->name('user.classes.reserve');
-    Route::post('/classes/{danceClass}/reserve', [\App\Http\Controllers\User\ClassReservationController::class, 'store'])->name('user.classes.store');
-    Route::get('/bookings/create', [\App\Http\Controllers\User\BookingController::class, 'create'])->name('user.bookings.create');
-    Route::post('/bookings', [\App\Http\Controllers\User\BookingController::class, 'store'])->name('user.bookings.store');
-    Route::get('/bookings/availability/{studio}', [\App\Http\Controllers\User\BookingController::class, 'availability'])->name('user.bookings.availability');
+    Route::middleware(\App\Http\Middleware\RequireCompleteGoogleProfile::class)->group(function () {
+        Route::get('/classes/{danceClass}/reserve', [\App\Http\Controllers\User\ClassReservationController::class, 'create'])->name('user.classes.reserve');
+        Route::post('/classes/{danceClass}/reserve', [\App\Http\Controllers\User\ClassReservationController::class, 'store'])->name('user.classes.store');
+        Route::get('/bookings/create', [\App\Http\Controllers\User\BookingController::class, 'create'])->name('user.bookings.create');
+        Route::post('/bookings', [\App\Http\Controllers\User\BookingController::class, 'store'])->name('user.bookings.store');
+        Route::get('/bookings/availability/{studio}', [\App\Http\Controllers\User\BookingController::class, 'availability'])->name('user.bookings.availability');
+    });
     Route::get('/profile', [\App\Http\Controllers\User\AccountController::class, 'profile'])->name('user.profile');
     Route::patch('/profile', [\App\Http\Controllers\User\AccountController::class, 'update'])->name('user.profile.update');
     Route::get('/history', [\App\Http\Controllers\User\AccountController::class, 'history'])->name('user.history');
@@ -72,7 +74,8 @@ Route::middleware(['auth', 'can:access-admin'])->prefix('admin')->name('admin.')
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('memberships/{membership}/payment-proof', [MembershipController::class, 'paymentProof'])->name('memberships.payment-proof');
     Route::post('memberships/{membership}/transfer', [MembershipController::class, 'transfer'])->name('memberships.transfer');
-    Route::resource('memberships', MembershipController::class)->only(['index', 'create', 'store', 'edit', 'update']);
+    Route::post('memberships/{membership}/cancel', [MembershipController::class, 'cancel'])->name('memberships.cancel');
+    Route::resource('memberships', MembershipController::class)->only(['index', 'create', 'store', 'edit']);
     Route::patch('memberships/{membership}/decision', [MembershipController::class, 'decide'])->name('memberships.decide');
     Route::post('membership-plans/{membershipPlan}/transfer', [MembershipPlanController::class, 'transfer'])->name('membership-plans.transfer');
     Route::resource('membership-plans', MembershipPlanController::class)->only(['create', 'store', 'edit', 'update', 'destroy']);

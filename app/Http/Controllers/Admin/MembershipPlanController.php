@@ -63,6 +63,10 @@ class MembershipPlanController extends Controller
             if (! $source || ! $target || $target->status !== 'active') {
                 throw ValidationException::withMessages(['target_plan_id' => 'Paket tujuan tidak tersedia. Pilih paket aktif lainnya.']);
             }
+            $highestMemberPrice = $source->memberships()->max('price');
+            if ($highestMemberPrice !== null && (float) $target->price < (float) $highestMemberPrice) {
+                throw ValidationException::withMessages(['target_plan_id' => 'Paket tujuan tidak boleh lebih murah dari harga membership yang akan dialihkan.']);
+            }
 
             return $source->memberships()->update(['membership_plan_id' => $target->id]);
         });
